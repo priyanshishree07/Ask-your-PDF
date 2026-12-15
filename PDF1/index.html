@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask your PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0e1f;--glass:rgba(22,27,56,.62);--glass2:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);--ink:#eef0ff;--muted:#9aa3c7;--v:#7c5cff;--c:#22d3ee;--p:#ff6bb5;--grad:linear-gradient(120deg,var(--v),var(--p));--shadow:0 20px 50px rgba(0,0,0,.35)}
+:root[data-theme=light]{--bg:#eef0ff;--glass:rgba(255,255,255,.72);--glass2:rgba(20,20,60,.05);--line:rgba(30,30,90,.14);--ink:#171a3a;--muted:#5d6390;--shadow:0 20px 50px rgba(60,60,140,.15)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Figtree",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;overflow:hidden}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+
+/* aurora background: the one big visual moment */
+.aurora{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.aurora i{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(90px);opacity:.5;animation:drift 22s ease-in-out infinite alternate}
+.aurora i:nth-child(1){background:var(--v);top:-18%;left:-10%}
+.aurora i:nth-child(2){background:var(--c);bottom:-25%;right:-8%;animation-delay:-8s;opacity:.35}
+.aurora i:nth-child(3){background:var(--p);top:30%;left:40%;animation-delay:-15s;opacity:.28}
+:root[data-theme=light] .aurora i{opacity:.35}
+@keyframes drift{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:var(--shadow)}
+aside{padding:22px;display:flex;flex-direction:column;gap:16px;overflow:auto;min-height:0}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:14px;background:var(--grad);display:grid;place-items:center;font-size:22px;box-shadow:0 8px 24px rgba(124,92,255,.5)}
+h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.45rem;margin:0;letter-spacing:-.02em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.82rem}
+
+#drop{border:1.5px dashed var(--line);border-radius:18px;padding:24px 14px;text-align:center;color:var(--muted);font-size:.9rem;cursor:pointer;background:var(--glass2);transition:.2s}
+#drop b{display:block;color:var(--ink);font-size:1rem;margin-bottom:2px}
+#drop.over,#drop:hover{border-color:var(--c);background:rgba(34,211,238,.1);transform:translateY(-2px)}
+.bar{height:5px;border-radius:9px;background:var(--glass2);overflow:hidden;display:none}
+.bar.on{display:block}
+.bar::after{content:"";display:block;height:100%;width:40%;border-radius:9px;background:var(--grad);animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{from{margin-left:-40%}to{margin-left:100%}}
+#status{font-size:.8rem;color:var(--muted);margin:0;min-height:1em}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px}
+.stat b{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:1.6rem;line-height:1}
+.stat span{font-size:.75rem;color:var(--muted)}
+
+#docs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+#docs li{display:flex;align-items:center;gap:10px;background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:10px 12px;transition:.2s}
+#docs li:has(input:checked){border-color:var(--c);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+.ico{width:34px;height:40px;border-radius:7px;background:var(--grad);display:grid;place-items:center;font-size:.62rem;font-weight:700;color:#fff;flex:none}
+.name{flex:1;min-width:0;font-size:.88rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name small{display:block;color:var(--muted);font-weight:400}
+#docs input{accent-color:var(--c);width:17px;height:17px}
+.x{background:none;border:0;color:var(--muted);font-size:1.2rem;line-height:1;border-radius:8px;padding:2px 6px}
+.x:hover{color:#ff6b6b;background:rgba(255,107,107,.12)}
+.hint{color:var(--muted);font-size:.78rem;margin:0}
+.row{margin-top:auto;display:flex;gap:8px}
+.ghost{flex:1;background:var(--glass2);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:.85rem}
+.ghost:hover{border-color:var(--c)}
+
+main{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+#chat{flex:1;overflow:auto;padding:30px clamp(16px,5vw,64px);display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth}
+.msg{max-width:min(740px,94%);line-height:1.6;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.user{align-self:flex-end;background:var(--grad);color:#fff;padding:12px 18px;border-radius:20px 20px 4px 20px;box-shadow:0 10px 26px rgba(124,92,255,.38);font-weight:500}
+.bot{align-self:flex-start;background:var(--glass2);border:1px solid var(--line);padding:16px 20px;border-radius:20px 20px 20px 4px;position:relative;white-space:pre-wrap}
+.bot::before{content:"";position:absolute;left:-1px;top:18px;bottom:18px;width:3px;border-radius:3px;background:var(--grad)}
+.bot.summary{background:linear-gradient(135deg,rgba(124,92,255,.18),rgba(34,211,238,.1));border-color:rgba(124,92,255,.4)}
+.bot h3{margin:0 0 6px;font-family:"Bricolage Grotesque",sans-serif;font-size:1.05rem}
+.extras{white-space:normal;margin-top:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tab{display:inline-flex;align-items:center;gap:8px;background:var(--glass2);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 6px;font-size:.78rem}
+.tab:hover,.tab[aria-expanded=true]{border-color:var(--p);box-shadow:0 0 14px rgba(255,107,181,.35)}
+.tab em{font-style:normal;background:var(--grad);color:#fff;border-radius:999px;padding:2px 8px;font-weight:600}
+.snip{display:none;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:.84rem;color:var(--muted)}
+.snip.open{display:block}
+.meter{height:5px;border-radius:5px;background:var(--glass2);margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--c),var(--v))}
+.tools{display:flex;gap:8px;margin-top:12px}
+.mini{background:none;border:1px solid var(--line);border-radius:9px;padding:3px 10px;font-size:.75rem;color:var(--muted)}
+.mini:hover{color:var(--ink);border-color:var(--c)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{background:var(--glass2);border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:.85rem;text-align:left;transition:.2s}
+.chip:hover{background:var(--grad);border-color:transparent;color:#fff;transform:translateY(-2px)}
+.dots span{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--grad);animation:b 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-6px);opacity:1}}
+
+.empty{margin:auto;text-align:center;max-width:470px;padding:10px}
+.pages{position:relative;height:130px;margin-bottom:10px}
+.pages i{position:absolute;left:50%;top:14px;width:78px;height:100px;border-radius:10px;background:var(--glass2);border:1px solid var(--line);backdrop-filter:blur(6px);animation:float 5s ease-in-out infinite}
+.pages i:nth-child(1){transform:translateX(-120%) rotate(-14deg)}
+.pages i:nth-child(2){transform:translateX(-50%);background:var(--grad);border:0;z-index:1;animation-delay:-1.5s;box-shadow:0 16px 40px rgba(124,92,255,.5)}
+.pages i:nth-child(3){transform:translateX(20%) rotate(14deg);animation-delay:-3s}
+@keyframes float{50%{margin-top:-12px}}
+.empty h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.03em;line-height:1.05;margin:0 0 10px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.empty p{color:var(--muted);margin:0}
+
+form{display:flex;gap:10px;padding:16px clamp(16px,5vw,64px) 20px}
+.field{flex:1;display:flex;align-items:center;background:var(--glass2);border:1px solid var(--line);border-radius:18px;padding:0 8px 0 18px;transition:.2s}
+.field:focus-within{border-color:var(--v);box-shadow:0 0 0 4px rgba(124,92,255,.25)}
+#q{flex:1;font:inherit;border:0;background:none;color:var(--ink);padding:16px 0;outline:none;min-width:0}
+#q::placeholder{color:var(--muted)}
+kbd{font:inherit;font-size:.7rem;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+#send{background:var(--grad);border:0;color:#fff;border-radius:16px;padding:0 26px;font-weight:600;box-shadow:0 10px 26px rgba(124,92,255,.45);transition:.2s}
+#send:hover:not(:disabled){transform:translateY(-2px)}
+#send:disabled{opacity:.5;cursor:not-allowed}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+
+/* quiz game */
+main{position:relative}
+.play{width:100%;border:0;border-radius:16px;padding:14px;font-weight:700;color:#fff;background:linear-gradient(120deg,var(--c),var(--v));box-shadow:0 10px 26px rgba(34,211,238,.35);transition:.2s}
+.play:hover:not(:disabled){transform:translateY(-2px) rotate(-.6deg)}
+.play:disabled{opacity:.45;cursor:not-allowed}
+.game{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;padding:26px clamp(16px,5vw,64px);overflow:auto;background:var(--glass);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
+.game.on{display:flex}
+.g-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.sp{flex:1}
+.pill{background:var(--glass2);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:.9rem}
+.pill.fire{border-color:var(--p);box-shadow:0 0 16px rgba(255,107,181,.45)}
+.track{height:8px;border-radius:8px;background:var(--glass2);overflow:hidden;margin-bottom:8px;max-width:760px}
+.track i{display:block;height:100%;background:var(--grad);transition:width .3s}
+.track.t i{background:linear-gradient(90deg,var(--c),var(--v));transition:width .1s linear}
+.track.low i{background:#ff6b6b}
+.gq{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(1.3rem,3vw,1.9rem);line-height:1.2;margin:18px 0 20px;max-width:760px}
+.opts{display:grid;gap:12px;max-width:760px}
+.opt{display:flex;gap:14px;align-items:center;text-align:left;background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:1rem;transition:.2s}
+.opt b{width:32px;height:32px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;flex:none;font-size:.85rem}
+.opt:hover:not(:disabled){border-color:var(--v);transform:translateX(4px)}
+.opt:disabled{cursor:default}
+.opt.ok{background:rgba(52,211,153,.2);border-color:#34d399}
+.opt.no{background:rgba(255,107,107,.18);border-color:#ff6b6b;animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fb{max-width:760px;margin-top:16px;padding:14px 18px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);line-height:1.55;animation:pop .3s}
+.big{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(2.6rem,8vw,4.8rem);line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.g-body{max-width:760px}
+.g-body h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.03em;margin:0 0 8px}
+.g-body p{color:var(--muted);margin:0 0 14px}
+.cfg{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.cfg .ghost{flex:none;padding:9px 16px}
+.cfg .sel{background:var(--grad);color:#fff;border-color:transparent}
+.badges{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.badge{background:var(--glass2);border:1px solid var(--p);border-radius:14px;padding:8px 14px;font-size:.85rem}
+.rev{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px;background:var(--glass2);font-size:.9rem}
+.confetti{position:fixed;top:-20px;width:9px;height:14px;border-radius:2px;z-index:99;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(max-width:820px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow:auto;height:auto}aside{max-height:46vh}main{min-height:70vh}kbd{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+
+<aside class="panel">
+  <div class="brand"><div class="logo">📖</div><div><h1>Ask your PDF</h1><p class="sub">Answers only from your documents</p></div></div>
+  <div id="drop" tabindex="0" role="button"><b>Drop PDFs here</b>or click to choose files</div>
+  <input type="file" id="file" accept=".pdf" multiple hidden>
+  <div class="bar" id="bar"></div>
+  <p id="status"></p>
+  <div class="stats"><div class="stat"><b id="sd">0</b><span>documents</span></div><div class="stat"><b id="sq">0</b><span>questions asked</span></div></div>
+  <ul id="docs"></ul>
+  <p class="hint">Tick a document to search only inside it. Nothing ticked means all documents are searched.</p>
+  <button class="play" id="play" type="button" disabled>🎮 Play quiz from my PDF</button>
+  <div class="row"><button class="ghost" id="clear" type="button">Clear chat</button><button class="ghost" id="theme" type="button">Light mode</button></div>
+</aside>
+
+<main class="panel">
+  <div id="chat">
+    <div class="empty" id="empty">
+      <div class="pages"><i></i><i></i><i></i></div>
+      <h2>Your PDFs, ready to talk</h2>
+      <p>Upload a document and get a summary, suggested questions and answers with page references.</p>
+    </div>
+  </div>
+  <section class="game" id="game" aria-live="polite"></section>
+  <form id="form">
+    <label class="field"><input id="q" placeholder="Ask anything about your documents" autocomplete="off" aria-label="Question"><kbd>Enter</kbd></label>
+    <button id="send" type="submit">Ask</button>
+  </form>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const chat = $("chat"), drop = $("drop"), fileInput = $("file");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let docs = [], busy = false, asked = 0;
+
+/* theme */
+function setTheme(t){ document.documentElement.dataset.theme = t; $("theme").textContent = t === "dark" ? "Light mode" : "Dark mode"; }
+setTheme("dark");
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+$("clear").onclick = () => { chat.innerHTML = ""; asked = 0; $("sq").textContent = 0; if (!docs.length) location.reload(); };
+
+/* chat helpers */
+const scroll = () => chat.scrollTo({top: chat.scrollHeight});
+const clearEmpty = () => { const e = $("empty"); if (e) e.remove(); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+function addUser(text){ clearEmpty(); chat.appendChild(el("div", "msg user", text)); scroll(); }
+
+function sourcesBox(sources){
+  const box = el("div"), tabs = el("div", "tabs"), snip = el("div", "snip");
+  sources.forEach(s => {
+    const b = el("button", "tab"); b.type = "button"; b.setAttribute("aria-expanded", "false");
+    b.append(el("em", "", "p." + s.page), document.createTextNode(s.file));
+    b.onclick = () => {
+      const open = b.getAttribute("aria-expanded") === "true";
+      tabs.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-expanded", "false"));
+      snip.classList.toggle("open", !open); snip.innerHTML = "";
+      if (!open){
+        b.setAttribute("aria-expanded", "true");
+        const m = el("div", "meter"), i = el("i"); i.style.width = Math.max(5, s.score * 100) + "%"; m.appendChild(i);
+        snip.append(document.createTextNode("“" + s.snippet + "…”"), el("div", "hint", "Match strength " + Math.round(s.score * 100) + "%"), m);
+      }
+    };
+    tabs.appendChild(b);
+  });
+  box.append(tabs, snip); return box;
+}
+
+async function addBot(text, {sources = [], chips = [], summary = false, title = "", animate = false} = {}){
+  clearEmpty();
+  const d = el("div", "msg bot" + (summary ? " summary" : ""));
+  if (title) d.appendChild(el("h3", "", title));
+  const body = document.createTextNode(""); d.appendChild(body);
+  chat.appendChild(d); scroll();
+
+  if (animate && !reduce){                       /* typewriter reveal */
+    for (const w of text.split(/(\s+)/)){ body.nodeValue += w; scroll(); if (w.trim()) await wait(16); }
+  } else body.nodeValue = text;
+
+  const extras = el("div", "extras");
+  if (sources.length) extras.appendChild(sourcesBox(sources));
+  if (animate){
+    const tools = el("div", "tools"), cp = el("button", "mini", "Copy answer"); cp.type = "button";
+    cp.onclick = () => { navigator.clipboard.writeText(text); cp.textContent = "Copied"; setTimeout(() => cp.textContent = "Copy answer", 1500); };
+    tools.appendChild(cp); extras.appendChild(tools);
+  }
+  if (chips.length){
+    const c = el("div", "chips");
+    chips.forEach(q => { const b = el("button", "chip", q); b.type = "button"; b.onclick = () => send(q); c.appendChild(b); });
+    extras.appendChild(c);
+  }
+  if (extras.children.length) d.appendChild(extras);
+  scroll();
+}
+
+function typing(){
+  clearEmpty(); const d = el("div", "msg bot");
+  d.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+  chat.appendChild(d); scroll(); return d;
+}
+
+/* documents */
+function renderDocs(){
+  const ul = $("docs"); ul.innerHTML = ""; $("sd").textContent = docs.length; $("play").disabled = !docs.length;
+  docs.forEach(d => {
+    const li = el("li"), cb = el("input"); cb.type = "checkbox"; cb.dataset.id = d.doc_id; cb.setAttribute("aria-label", "Search only " + d.name);
+    const n = el("div", "name", d.name); n.title = d.name; n.appendChild(el("small", "", d.pages + " pages"));
+    const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + d.name);
+    x.onclick = async () => { await fetch("/docs/" + d.doc_id, {method: "DELETE"}); docs = docs.filter(k => k.doc_id !== d.doc_id); renderDocs(); };
+    li.append(el("div", "ico", "PDF"), n, cb, x); ul.appendChild(li);
+  });
+}
+const selectedIds = () => [...document.querySelectorAll("#docs input:checked")].map(i => i.dataset.id);
+
+async function uploadFiles(files){
+  for (const f of files){
+    if (!f.name.toLowerCase().endsWith(".pdf")){ $("status").textContent = f.name + " is not a PDF."; continue; }
+    const steps = ["Reading pages…", "Splitting into chunks…", "Building the search index…", "Writing a summary…"];
+    let i = 0; $("bar").classList.add("on"); $("status").textContent = steps[0];
+    const timer = setInterval(() => $("status").textContent = steps[Math.min(++i, steps.length - 1)], 2500);
+    const fd = new FormData(); fd.append("file", f);
+    try{
+      const res = await fetch("/upload", {method: "POST", body: fd});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Upload failed");
+      docs.push(data); renderDocs(); $("status").textContent = "";
+      await addBot(data.summary, {title: data.name + " · " + data.pages + " pages", chips: data.questions, summary: true});
+    }catch(e){ $("status").textContent = "Could not read " + f.name + ": " + e.message; }
+    clearInterval(timer); $("bar").classList.remove("on");
+  }
+}
+drop.onclick = () => fileInput.click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); };
+fileInput.onchange = () => { uploadFiles([...fileInput.files]); fileInput.value = ""; };
+["dragover","dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => uploadFiles([...e.dataTransfer.files]));
+
+/* asking */
+async function send(question){
+  question = question.trim();
+  if (!question || busy) return;
+  busy = true; $("send").disabled = true; addUser(question); $("q").value = "";
+  asked++; $("sq").textContent = asked;
+  const t = typing();
+  try{
+    const res = await fetch("/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question, doc_ids: selectedIds()})});
+    const data = await res.json(); t.remove();
+    await addBot(data.answer, {sources: data.sources, animate: true});
+  }catch(e){ t.remove(); await addBot("The server did not respond. Check that it is running and try again."); }
+  busy = false; $("send").disabled = false; $("q").focus();
+}
+$("form").onsubmit = e => { e.preventDefault(); send($("q").value); };
+/* ===== quiz game ===== */
+const game = $("game"), TIME = 20;
+const G = {qs: [], i: 0, score: 0, streak: 0, maxStreak: 0, right: 0, secs: 0, wrong: [], n: 5, lvl: "medium", left: TIME, timer: null, locked: false};
+const getBest = () => { try { return +localStorage.getItem("bestScore") || 0; } catch(e) { return 0; } };
+const setBest = v => { try { localStorage.setItem("bestScore", v); } catch(e) {} };
+
+function confetti(){
+  if (reduce) return;
+  const cols = ["#7c5cff", "#22d3ee", "#ff6bb5", "#fbbf24", "#34d399"];
+  for (let k = 0; k < 60; k++){
+    const c = el("i", "confetti"); c.style.left = Math.random() * 100 + "vw"; c.style.background = cols[k % 5];
+    c.style.animationDuration = 2 + Math.random() * 2.5 + "s"; c.style.animationDelay = Math.random() * .6 + "s";
+    document.body.appendChild(c); setTimeout(() => c.remove(), 5500);
+  }
+}
+function head(extra){
+  const h = el("div", "g-head"); h.append(...extra, el("div", "sp"));
+  const x = el("button", "ghost", "✕ Close"); x.type = "button"; x.style.flex = "none"; x.onclick = closeGame; h.appendChild(x); return h;
+}
+function closeGame(){ clearInterval(G.timer); game.classList.remove("on"); }
+function openGame(){ game.classList.add("on"); showStart(); }
+$("play").onclick = openGame;
+
+function choice(items, key, fmt){
+  const row = el("div", "cfg");
+  items.forEach(v => { const b = el("button", "ghost" + (G[key] === v ? " sel" : ""), fmt(v)); b.type = "button";
+    b.onclick = () => { G[key] = v; row.querySelectorAll("button").forEach(k => k.classList.remove("sel")); b.classList.add("sel"); }; row.appendChild(b); });
+  return row;
+}
+function showStart(msg){
+  game.innerHTML = ""; const sel = selectedIds().length, b = el("div", "g-body");
+  b.append(el("h2", "", "Quiz time"),
+    el("p", "", "Questions are written from " + (sel ? sel + " selected document(s)" : "all your documents") + ". Answer fast for bonus points and build a streak for a multiplier."),
+    el("p", "", "How many questions?"), choice([5, 10], "n", v => v + " questions"),
+    el("p", "", "Difficulty"), choice(["easy", "medium", "hard"], "lvl", v => v[0].toUpperCase() + v.slice(1)));
+  if (msg) b.appendChild(el("p", "", msg));
+  const go = el("button", "play", "Start game"); go.type = "button"; go.onclick = startQuiz; b.appendChild(go);
+  if (getBest()) b.appendChild(el("p", "", "Your best score: " + getBest()));
+  game.append(head([]), b);
+}
+async function startQuiz(){
+  game.innerHTML = ""; const b = el("div", "g-body"); b.append(el("h2", "", "Writing your questions…"), el("p", "", "Reading your PDF and picking what matters. This takes a few seconds."));
+  const d = el("div", "dots"); d.innerHTML = "<span></span><span></span><span></span>"; b.appendChild(d); game.append(head([]), b);
+  try{
+    const res = await fetch("/quiz", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({doc_ids: selectedIds(), count: G.n, level: G.lvl})});
+    const data = await res.json(); if (!res.ok) throw new Error(data.detail || "Quiz failed");
+    Object.assign(G, {qs: data, i: 0, score: 0, streak: 0, maxStreak: 0, right: 0, secs: 0, wrong: []}); renderQ();
+  }catch(e){ showStart("Could not build the quiz: " + e.message); }
+}
+function renderQ(){
+  const q = G.qs[G.i]; G.locked = false; G.left = TIME; game.innerHTML = "";
+  const sc = el("div", "pill", "⭐ " + G.score), st = el("div", "pill" + (G.streak >= 3 ? " fire" : ""), "🔥 " + G.streak + " streak");
+  sc.id = "gs"; st.id = "gk";
+  const prog = el("div", "track"), pi = el("i"); pi.style.width = (G.i / G.qs.length * 100) + "%"; prog.appendChild(pi);
+  const tm = el("div", "track t"), ti = el("i"); ti.style.width = "100%"; tm.appendChild(ti);
+  const opts = el("div", "opts");
+  q.options.forEach((o, k) => { const b = el("button", "opt"); b.type = "button"; b.append(el("b", "", "ABCD"[k]), document.createTextNode(o)); b.onclick = () => pick(k); opts.appendChild(b); });
+  game.append(head([el("div", "pill", "Question " + (G.i + 1) + " / " + G.qs.length), sc, st]), prog, tm, el("div", "gq", q.q), opts);
+  clearInterval(G.timer);
+  G.timer = setInterval(() => {
+    G.left -= .1; ti.style.width = Math.max(0, G.left / TIME * 100) + "%"; tm.classList.toggle("low", G.left < 6);
+    if (G.left <= 0) pick(-1);
+  }, 100);
+}
+function pick(k){
+  if (G.locked) return; G.locked = true; clearInterval(G.timer);
+  const q = G.qs[G.i], ok = k === q.answer, btns = game.querySelectorAll(".opt");
+  btns.forEach((b, j) => { b.disabled = true; if (j === q.answer) b.classList.add("ok"); else if (j === k) b.classList.add("no"); });
+  let msg;
+  if (ok){
+    const pts = Math.round((100 + Math.ceil(G.left) * 5) * (1 + Math.min(G.streak, 4) * .25));
+    G.score += pts; G.streak++; G.right++; G.maxStreak = Math.max(G.maxStreak, G.streak); G.secs += TIME - G.left;
+    msg = "Correct! +" + pts + " points";
+  } else {
+    G.streak = 0; G.secs += TIME - Math.max(G.left, 0); G.wrong.push(q);
+    msg = k === -1 ? "Time is up." : "Not quite.";
+  }
+  $("gs").textContent = "⭐ " + G.score; $("gk").textContent = "🔥 " + G.streak + " streak"; $("gk").classList.toggle("fire", G.streak >= 3);
+  const fb = el("div", "fb"), s = el("strong", "", msg); fb.append(s, document.createElement("br"), document.createTextNode(q.explanation || ""));
+  if (q.page) fb.append(document.createElement("br"), el("em", "hint", "Source: " + (q.file ? q.file + ", " : "") + "page " + q.page));
+  const last = G.i === G.qs.length - 1, nx = el("button", "play", last ? "See results" : "Next question"); nx.type = "button"; nx.style.cssText = "margin-top:14px;max-width:260px";
+  nx.onclick = () => { if (last) finish(); else { G.i++; renderQ(); } };
+  fb.appendChild(nx); game.appendChild(fb); nx.focus();
+}
+function finish(){
+  const n = G.qs.length, acc = Math.round(G.right / n * 100), avg = G.secs / n;
+  const rank = acc >= 90 ? "Document Master 🏆" : acc >= 70 ? "Sharp Scholar 🎓" : acc >= 40 ? "Getting There 📘" : "Rookie Reader 🌱";
+  const record = G.score > getBest(); if (record) setBest(G.score);
+  if (acc >= 70) confetti();
+  game.innerHTML = ""; const b = el("div", "g-body");
+  b.append(el("p", "", rank), el("div", "big", G.score + " pts"),
+    el("p", "", G.right + " of " + n + " correct (" + acc + "%). Longest streak: " + G.maxStreak + (record ? ". New personal best!" : "")));
+  const bd = el("div", "badges");
+  if (G.right === n) bd.appendChild(el("div", "badge", "💎 Perfect round"));
+  if (G.maxStreak >= 3) bd.appendChild(el("div", "badge", "🔥 On fire"));
+  if (avg < 8) bd.appendChild(el("div", "badge", "⚡ Speedster"));
+  if (bd.children.length) b.appendChild(bd);
+  if (G.wrong.length){
+    b.appendChild(el("h2", "", "Review your misses"));
+    G.wrong.forEach(q => { const r = el("div", "rev"); r.append(el("strong", "", q.q), document.createElement("br"), document.createTextNode("Answer: " + q.options[q.answer] + (q.page ? " (page " + q.page + ")" : ""))); b.appendChild(r); });
+  }
+  const again = el("button", "play", "Play again"); again.type = "button"; again.style.maxWidth = "260px"; again.onclick = showStart; b.appendChild(again);
+  game.append(head([]), b);
+}
+document.addEventListener("keydown", e => {
+  if (!game.classList.contains("on") || G.locked || !G.qs.length || !game.querySelector(".opt")) return;
+  const k = "1234".indexOf(e.key); if (k > -1) pick(k);
+});
+
+fetch("/docs-list").then(r => r.json()).then(d => { docs = d; renderDocs(); }).catch(() => {});
+</script>
+</body>
+</html>
